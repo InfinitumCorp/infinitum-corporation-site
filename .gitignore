@@ -1,3 +1,4 @@
 dist/
 .wrangler/
 .claude/
+assets/analytics.js
