@@ -3,13 +3,17 @@
 // Free-tier quota is per Google project, so any failure cools that model down and the
 // next ranked Google model is tried before the caller falls back to its other providers.
 
+import { stripThought, stripThoughtStream } from './_thought.js';
+
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const LIST_TTL_MS = 6 * 60 * 60 * 1000;
 const COOLDOWN_MS = 60 * 1000;
 const GEO_COOLDOWN_MS = 60 * 60 * 1000;
 const TIMEOUT_MS = 30000;
 const STATIC_FALLBACK = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
-const EXCLUDE = /embed|tts|image|audio|live|robotics|computer-use|aqa|imagen|veo|transcribe/i;
+const ZERO_QUOTA_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+// Models that list for generateContent but are not chat models.
+const EXCLUDE = /embed|tts|image|nano-banana|lyria|omni|transcribe|robotics|computer-use|antigravity|deep-research|customtools|live|audio|aqa|imagen|veo/i;
 
 let listCache = null; // { at, models: string[] }
 const cooldown = new Map(); // model -> until (ms)
@@ -32,6 +36,8 @@ function classify(id) {
   if ((m = /^gemini-(\d+(?:\.\d+)?)-pro/.exec(id))) return { family: 'pro', version: num(m[1]) };
   if ((m = /^gemini-(\d+(?:\.\d+)?)-flash-lite/.exec(id))) return { family: 'lite', version: num(m[1]) };
   if ((m = /^gemini-(\d+(?:\.\d+)?)-flash/.exec(id))) return { family: 'flash', version: num(m[1]) };
+  // Gemini 4 models are gemini-4-<element> (argon, carbon, hydrogen, neon), no pro/flash word.
+  if ((m = /^gemini-(\d+(?:\.\d+)?)-(?!pro|flash)[a-z]+$/.exec(id)) && num(m[1]) >= 4) return { family: 'g4', version: num(m[1]) };
   if (/^gemini-pro-latest/.test(id)) return { family: 'pro', version: 0 };
   if (/^gemini-flash-lite-latest/.test(id)) return { family: 'lite', version: 0 };
   if (/^gemini-flash-latest/.test(id)) return { family: 'flash', version: 0 };
@@ -56,9 +62,14 @@ export function rankModels(list) {
   }
   const of = (family) => entries.filter((e) => e.family === family).sort(byNewest).map((e) => e.id);
   const uniq = (ids) => [...new Set(ids)];
+  // Gemma: newest generation first; "big" = largest first, "small" = smallest first.
+  const gemma = entries.filter((e) => e.family === 'gemma');
+  const gen = (e) => e.version;
+  const big = [...gemma].sort((a, b) => gen(b) - gen(a) || b.size - a.size).map((e) => e.id);
+  const small = [...gemma].sort((a, b) => gen(b) - gen(a) || a.size - b.size).map((e) => e.id);
   return {
-    smart: uniq([...of('pro'), ...of('flash'), ...of('gemma')]),
-    fast: uniq([...of('lite'), ...of('flash'), ...of('gemma')]),
+    smart: uniq([...of('g4'), ...of('flash'), ...of('pro'), ...big.slice(0, 1), ...of('lite'), ...big.slice(1)]),
+    fast: uniq([...of('lite'), ...small, ...of('flash'), ...of('g4'), ...of('pro')]),
   };
 }
 
@@ -106,6 +117,32 @@ function retryAfterMs(res) {
   return Number.isFinite(v) && v > 0 ? Math.min(v * 1000, 60 * 60 * 1000) : COOLDOWN_MS;
 }
 
+// Free tier has no quota at all for some models (Pro): the 429 says limit 0 / check plan and billing.
+// Cool those for 24 h. 503 "high demand" and everything else cools for about a minute.
+export function cooldownFor(res, text = '') {
+  if (res.status === 429) {
+    if (/limit:\s*0|"limit"\s*:\s*0|check your plan and billing/i.test(text)) return ZERO_QUOTA_COOLDOWN_MS;
+    return retryAfterMs(res);
+  }
+  return COOLDOWN_MS;
+}
+
+// Gemma 4 prefixes replies with a <thought> block; drop it (also while streaming).
+async function cleanGemma(res) {
+  const headers = { 'content-type': res.headers.get('content-type') || 'application/json' };
+  if (res.url !== undefined && res.body && /event-stream/.test(headers['content-type'])) {
+    return new Response(stripThoughtStream(res.body), { status: 200, headers });
+  }
+  try {
+    const data = await res.json();
+    const m = data?.choices?.[0]?.message;
+    if (m && typeof m.content === 'string') m.content = stripThought(m.content);
+    return new Response(JSON.stringify(data), { status: 200, headers });
+  } catch {
+    return new Response('{}', { status: 200, headers });
+  }
+}
+
 // Tries ranked Google models in order. Returns { model, response } (response.ok) or null when every
 // model failed, the key is absent, or Google is geo-blocked. Never throws.
 export async function googleChat(env, { system, user, maxTokens = 1500, stream = false, tier = 'smart', signal, fetch: fetchFn = fetch } = {}) {
@@ -127,14 +164,14 @@ export async function googleChat(env, { system, user, maxTokens = 1500, stream =
       cooldown.set(model, Date.now() + COOLDOWN_MS);
       continue;
     }
-    if (res.ok) return { model, response: res };
+    if (res.ok) return { model, response: isGemma(model) ? await cleanGemma(res) : res };
     let text = '';
     try { text = await res.text(); } catch { /* ignore */ }
     if (res.status === 400 && /location is not supported/i.test(text)) {
       geoBlockedUntil = Date.now() + GEO_COOLDOWN_MS;
       return null;
     }
-    cooldown.set(model, Date.now() + (res.status === 429 ? retryAfterMs(res) : COOLDOWN_MS));
+    cooldown.set(model, Date.now() + cooldownFor(res, text));
   }
   return null;
 }
