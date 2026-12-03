@@ -89,6 +89,24 @@ npm run deploy           # production deploy, which needs sign-off first
 
 `npm run dev` (zero-dependency Node server) still works for local hacking.
 
+### Google free AI models (Gemini free tier)
+
+With `GEMINI_API_KEY` set, `/api/run` and the local CONJURE forecast engine call Google first through the OpenAI-compatible Gemini endpoint (`api/_google-ai.js`). The model is chosen automatically ("auto/best"): the model list is fetched (cached about 6 hours) and ranked, Gemini 4, newest Flash, newest Pro, Gemma 4, then Flash-Lite ("auto" tier: Flash-Lite first). Non-chat models (tts, image, live, embedding and similar) are never chosen; a zero-quota 429 (the free tier has no Pro quota) cools that model for 24 hours and a 503 for about a minute; Gemma's leading `<thought>` block is stripped. On 429, 403, 404, 5xx or timeout a model is cooled down and the next one is tried, then the existing providers (Claude, Workers AI) answer. The key lives only in the Worker; clients never hold it.
+
+- Russia: the Gemini API does not serve Russia, and nothing here routes around that. A "User location is not supported" error cools Google for 1 hour and the request fails over to the other providers.
+- Privacy: the Gemini free tier lets Google use prompts to improve its products. Never send end-to-end-encrypted content or keys to a model.
+
+### Add any LLM by configuration (provider registry)
+
+Set `AI_PROVIDERS_JSON` (or `AI_PROVIDERS_FILE`, a path to a JSON file) to a JSON array. No code change is needed. Each entry: `name`, `kind` (`openai` for any OpenAI-compatible server, `anthropic`, or `gemini`), `baseUrl`, `apiKeyEnv` (the NAME of the env var holding the key), `smart` and `fast` (a list of model ids tried in order, or `"auto"` to discover them from the provider's `/models` list), `priority` (lower runs first; Google is 10, default 50, Anthropic 100, Workers AI 200), optional `headers`, and `enabled`. Keys are never read from the JSON: entries that embed a key are rejected and skipped with one warning. Custom providers use the same cool-down and failover as the built-in ones; `AI_PROVIDER_ORDER` (which may list custom names) still overrides the order. Text only: tool calls are not mapped.
+
+1. OpenAI-compatible host (Mistral; the same works for OpenRouter, Groq, Together, DeepSeek, xAI, vLLM, OmniRoute):
+   `[{"name":"mistral","kind":"openai","baseUrl":"https://api.mistral.ai/v1","apiKeyEnv":"MISTRAL_API_KEY","smart":["mistral-large-latest"],"fast":["mistral-small-latest"],"priority":20}]`
+2. Anthropic Messages API (key sent as `x-api-key`, `anthropic-version: 2023-06-01`):
+   `[{"name":"claude","kind":"anthropic","apiKeyEnv":"ANTHROPIC_API_KEY","smart":["claude-sonnet-5-5"],"fast":["claude-haiku-5-5"],"priority":30}]`
+3. Local Ollama (no key; http is allowed for localhost and private hosts only), models discovered automatically:
+   `[{"name":"ollama","kind":"openai","baseUrl":"http://localhost:11434/v1","smart":"auto","fast":"auto","priority":40}]`
+
 ### Environment variables
 
 Set secrets with `npx wrangler secret put <NAME>`, or put them in a git-ignored `.dev.vars` for `wrangler dev`. Never commit them. With no `ANTHROPIC_API_KEY`, the deployed Worker answers through Workers AI (the `AI` binding in `wrangler.jsonc`, model set by `WORKERS_AI_MODEL`), so it needs no key. Only the plain `npm run dev` server, which has no binding, runs in demo mode.
@@ -98,6 +116,10 @@ Set secrets with `npx wrangler secret put <NAME>`, or put them in a git-ignored 
 | `ANTHROPIC_API_KEY` | secret | Turns on live agents. |
 | `SCALVS_MODEL` | var | Optional model override (default `claude-sonnet-5-5`). |
 | `ANTHROPIC_BASE_URL` | var | Optional gateway URL. |
+| `GEMINI_API_KEY` | secret | Google AI Studio free-tier key (theinfinitumcorp@gmail.com project). Turns on Google as the first provider. |
+| `GEMINI_SMART_MODEL` / `GEMINI_FAST_MODEL` / `GEMINI_MODELS_JSON` | var | Optional model pins and fallback list. |
+| `AI_PROVIDER_ORDER` | var | Optional, e.g. `anthropic,google,workers-ai`. Default `google,anthropic,workers-ai`. |
+| `AI_PROVIDERS_JSON` / `AI_PROVIDERS_FILE` | var | Optional provider registry, see above. Never put keys in it. |
 | `CONJURE_URL` | var | CONJURE™ engine base URL. Must be private or behind a token-checking proxy. |
 | `CONJURE_TOKEN` | secret | Token for that proxy. |
 
