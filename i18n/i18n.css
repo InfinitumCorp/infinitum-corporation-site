@@ -22,3 +22,31 @@
   z-index: 40;
 }
 @media print { .lang-float { display: none; } }
+
+/* Site addition (not from the vendored package): (ENG) (RU) tabs in a slim bar at the
+   very top of the page, above the sticky header. Same ink/line/accent as the site. */
+.lang-tabs {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 4px 4vw;
+  background: #fff;
+  border-bottom: 1px solid #d6dce1;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.lang-tabs button {
+  font: inherit;
+  letter-spacing: .04em;
+  color: #52606b;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.lang-tabs button:hover { color: #111820; }
+.lang-tabs button[aria-pressed="true"] { color: #111820; border-bottom-color: #2454dd; cursor: default; }
+.lang-tabs button:focus-visible { outline: 2px solid #2454dd; outline-offset: 2px; }
+@media print { .lang-tabs { display: none; } }
