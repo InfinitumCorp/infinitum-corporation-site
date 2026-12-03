@@ -9,6 +9,7 @@
 // built-in simulated runner. Provider failures and empty responses are errors,
 // never simulated successes.
 
+import { googleChat, hasGoogle } from './_google-ai.js';
 import { hasWorkersAi, relayWorkersAiStream, resultText, workersAiModel } from './_workers-ai.js';
 
 const apiUrl = () => `${(process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/$/, '')}/v1/messages`;
@@ -57,9 +58,30 @@ export function buildSystemPrompt(agent = {}, context = []) {
   ].filter(Boolean).join('\n\n');
 }
 
+// Provider order: AI_PROVIDER_ORDER (comma list of google, anthropic, workers-ai) wins;
+// by default Google (free tier) goes first when GEMINI_API_KEY is set.
+function providerOrder(env) {
+  const set = (process.env.AI_PROVIDER_ORDER || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return set.length ? set : ['google', 'anthropic', 'workers-ai'];
+}
+
+async function runGoogle(request, env, system, user, stream) {
+  const hit = await googleChat(env, { system, user, maxTokens: 1500, stream, tier: 'smart', signal: request.signal });
+  if (!hit) return null;
+  if (stream) return relayWorkersAiStream(hit.response.body, hit.model);
+  try {
+    const data = await hit.response.json();
+    const output = String(data?.choices?.[0]?.message?.content ?? '').trim();
+    if (!output) return null;
+    return json({ mode: 'live', model: hit.model, output, usage: data.usage || null });
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request, env) {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key && !hasWorkersAi(env)) return json({ mode: 'demo', error: 'No model is configured' }, 503);
+  if (!key && !hasWorkersAi(env) && !hasGoogle(env)) return json({ mode: 'demo', error: 'No model is configured' }, 503);
 
   let body;
   try {
@@ -77,8 +99,24 @@ export async function POST(request, env) {
 
   const stream = body.stream === true;
 
-  if (!key) return runWorkersAi(env, buildSystemPrompt(body.agent, body.context), userContent, stream);
+  const system = buildSystemPrompt(body.agent, body.context);
+  let last = null;
+  for (const provider of providerOrder(env)) {
+    if (provider === 'google' && hasGoogle(env)) {
+      const res = await runGoogle(request, env, system, userContent, stream);
+      if (res) return res;
+    } else if (provider === 'anthropic' && key) {
+      last = await runAnthropic(request, key, body, userContent, stream);
+      if (last.ok) return last;
+    } else if (provider === 'workers-ai' && hasWorkersAi(env)) {
+      last = await runWorkersAi(env, system, userContent, stream);
+      if (last.ok) return last;
+    }
+  }
+  return last || json({ error: 'The model request could not complete. Please retry.' }, 502);
+}
 
+async function runAnthropic(request, key, body, userContent, stream) {
   try {
     const upstream = await fetch(apiUrl(), {
       method: 'POST',

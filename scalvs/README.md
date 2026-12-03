@@ -89,6 +89,13 @@ npm run deploy           # production deploy, which needs sign-off first
 
 `npm run dev` (zero-dependency Node server) still works for local hacking.
 
+### Google free AI models (Gemini free tier)
+
+With `GEMINI_API_KEY` set, `/api/run` and the local CONJURE forecast engine call Google first through the OpenAI-compatible Gemini endpoint (`api/_google-ai.js`). The model is chosen automatically ("auto/best"): the model list is fetched (cached about 6 hours) and ranked, newest Pro, then Flash, then Gemma. On 429, 403, 404, 5xx or timeout a model is cooled down and the next one is tried, then the existing providers (Claude, Workers AI) answer. The key lives only in the Worker; clients never hold it.
+
+- Russia: the Gemini API does not serve Russia, and nothing here routes around that. A "User location is not supported" error cools Google for 1 hour and the request fails over to the other providers.
+- Privacy: the Gemini free tier lets Google use prompts to improve its products. Never send end-to-end-encrypted content or keys to a model.
+
 ### Environment variables
 
 Set secrets with `npx wrangler secret put <NAME>`, or put them in a git-ignored `.dev.vars` for `wrangler dev`. Never commit them. With no `ANTHROPIC_API_KEY`, the deployed Worker answers through Workers AI (the `AI` binding in `wrangler.jsonc`, model set by `WORKERS_AI_MODEL`), so it needs no key. Only the plain `npm run dev` server, which has no binding, runs in demo mode.
@@ -98,6 +105,9 @@ Set secrets with `npx wrangler secret put <NAME>`, or put them in a git-ignored 
 | `ANTHROPIC_API_KEY` | secret | Turns on live agents. |
 | `SCALVS_MODEL` | var | Optional model override (default `claude-sonnet-5-5`). |
 | `ANTHROPIC_BASE_URL` | var | Optional gateway URL. |
+| `GEMINI_API_KEY` | secret | Google AI Studio free-tier key (theinfinitumcorp@gmail.com project). Turns on Google as the first provider. |
+| `GEMINI_SMART_MODEL` / `GEMINI_FAST_MODEL` / `GEMINI_MODELS_JSON` | var | Optional model pins and fallback list. |
+| `AI_PROVIDER_ORDER` | var | Optional, e.g. `anthropic,google,workers-ai`. Default `google,anthropic,workers-ai`. |
 | `CONJURE_URL` | var | CONJURE™ engine base URL. Must be private or behind a token-checking proxy. |
 | `CONJURE_TOKEN` | secret | Token for that proxy. |
 
