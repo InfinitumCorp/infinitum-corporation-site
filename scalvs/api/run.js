@@ -10,6 +10,8 @@
 // never simulated successes.
 
 import { googleChat, hasGoogle } from './_google-ai.js';
+import { loadProviders, orderProviders } from './_providers.js';
+import { customChat } from './_provider-chat.js';
 import { hasWorkersAi, relayWorkersAiStream, resultText, workersAiModel } from './_workers-ai.js';
 
 const apiUrl = () => `${(process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/$/, '')}/v1/messages`;
@@ -58,11 +60,22 @@ export function buildSystemPrompt(agent = {}, context = []) {
   ].filter(Boolean).join('\n\n');
 }
 
-// Provider order: AI_PROVIDER_ORDER (comma list of google, anthropic, workers-ai) wins;
-// by default Google (free tier) goes first when GEMINI_API_KEY is set.
-function providerOrder(env) {
-  const set = (process.env.AI_PROVIDER_ORDER || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return set.length ? set : ['google', 'anthropic', 'workers-ai'];
+// Provider order: AI_PROVIDER_ORDER (comma list of google, anthropic, workers-ai or a custom
+// provider name) wins; otherwise by priority: Google (10) first, custom providers from
+// AI_PROVIDERS_JSON (default 50), then Anthropic and Workers AI (see _providers.js).
+
+// Same OpenAI-shaped response handling as Google, for any registry provider.
+async function runCustom(entry, request, env, system, user, stream) {
+  const hit = await customChat(entry, env, { system, user, maxTokens: 1500, stream, tier: 'smart', signal: request.signal });
+  if (!hit) return null;
+  if (stream) return relayWorkersAiStream(hit.response.body, hit.model);
+  try {
+    const data = await hit.response.json();
+    const output = String(data?.choices?.[0]?.message?.content ?? '').trim();
+    return output ? json({ mode: 'live', model: hit.model, output, usage: data.usage || null }) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function runGoogle(request, env, system, user, stream) {
@@ -81,7 +94,8 @@ async function runGoogle(request, env, system, user, stream) {
 
 export async function POST(request, env) {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key && !hasWorkersAi(env) && !hasGoogle(env)) return json({ mode: 'demo', error: 'No model is configured' }, 503);
+  const custom = await loadProviders(env);
+  if (!key && !hasWorkersAi(env) && !hasGoogle(env) && !custom.length) return json({ mode: 'demo', error: 'No model is configured' }, 503);
 
   let body;
   try {
@@ -101,8 +115,12 @@ export async function POST(request, env) {
 
   const system = buildSystemPrompt(body.agent, body.context);
   let last = null;
-  for (const provider of providerOrder(env)) {
-    if (provider === 'google' && hasGoogle(env)) {
+  for (const provider of orderProviders(env, custom)) {
+    const entry = custom.find((e) => e.name === provider);
+    if (entry) {
+      const res = await runCustom(entry, request, env, system, userContent, stream);
+      if (res) return res;
+    } else if (provider === 'google' && hasGoogle(env)) {
       const res = await runGoogle(request, env, system, userContent, stream);
       if (res) return res;
     } else if (provider === 'anthropic' && key) {
