@@ -14,6 +14,8 @@ These are the product titles as displayed on the website, each with the trademar
 - Firmament Network™
 - Cumulus://Cloud™
 - #THRONE™
+- ^APOLLYON^™
+- OBELISK™
 - ÆTHER™
 - E(O)N™
 - FABRIC™

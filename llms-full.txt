@@ -126,6 +126,8 @@ Military editions are delivered only through ODIN°™, on closed, accredited in
 - What it is: Infinitum's AI sensor-fusion system: the Observe layer of ODIN°™, turning every drone, sensor and field feed into one live picture.
 
 ### ÆTHER MIL™
+- ^APOLLYON^™ (https://infinitumcorporation.ai/products/apollyon): CyberWarfare Platform. Available to authorized clients by engagement.
+- OBELISK™ (https://infinitumcorporation.ai/products/obelisk): open-source-intelligence situational-awareness dashboard for authorized military and law-enforcement use.
 - Page: https://infinitumcorporation.ai/products/aether
 - What it is: Infinitum's secure voice, text, data and mesh networking system, the communications layer of ODIN°™.
 

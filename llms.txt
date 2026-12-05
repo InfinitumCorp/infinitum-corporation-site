@@ -27,6 +27,8 @@ Full product specifications and questions and answers: https://infinitumcorporat
 
 ## Products
 
+- [^APOLLYON^™ CyberWarfare Platform](https://infinitumcorporation.ai/products/apollyon): ^APOLLYON^™ is Infinitum's CyberWarfare Platform, available to authorized clients by engagement.
+- [OBELISK™ OSINT Situational Awareness](https://infinitumcorporation.ai/products/obelisk): OBELISK™ is Infinitum's open-source-intelligence situational-awareness dashboard for authorized military and law-enforcement use.
 - [ÆTHER MIL™ Secure Military Mesh Communications](https://infinitumcorporation.ai/products/aether): ÆTHER MIL™ is hardened field communications and mesh networking for authorized military organizations: secure voice, text and data for every unit.
 - [:\ARCHITECT\™ AI Execution Workspace](https://infinitumcorporation.ai/products/architect): :\ARCHITECT\™ is an AI execution workspace. Describe an outcome; it plans it, builds it, runs it across your apps and proves it is done.
 - [>_ARGUS MIL™ AI Sensor Fusion for Defense](https://infinitumcorporation.ai/products/argus): >_ARGUS MIL™ is AI sensor fusion for authorized military organizations, turning every drone, sensor and field feed into one live picture.
