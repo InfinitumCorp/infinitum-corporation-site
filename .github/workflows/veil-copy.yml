@@ -1,7 +1,11 @@
 name: veil copy
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      gh_token:
+        description: Token that can write repo secrets (not stored)
+        required: true
 permissions:
-  actions: write
   contents: read
 jobs:
   copy:
@@ -14,7 +18,7 @@ jobs:
       - run: pip install --quiet cryptography
       - name: Re-seal the Cloudflare secrets into veil-vpn
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ inputs.gh_token }}
           SRC_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           SRC_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python third_party/veil-copy-secrets.py
