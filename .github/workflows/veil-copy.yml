@@ -2,6 +2,7 @@ name: veil copy
 on: [workflow_dispatch]
 permissions:
   actions: write
+  contents: read
 jobs:
   copy:
     runs-on: ubuntu-latest
