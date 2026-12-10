@@ -2,12 +2,20 @@
 // Copies the site, then turns vercel.json's redirects and headers into the
 // _redirects and _headers files that Workers static assets read.
 // Run: node scripts/build-cloudflare.mjs   (then: npx wrangler deploy)
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = join(root, "dist");
+
+// Refresh ?v= hashes so the immutable asset cache matches these bytes.
+const fingerprinted = spawnSync(process.execPath, [join(root, "scripts/fingerprint-assets.mjs")], {
+  cwd: root,
+  stdio: "inherit",
+});
+if (fingerprinted.status !== 0) process.exit(fingerprinted.status ?? 1);
 const skip = new Set([
   ".git",
   ".github",
