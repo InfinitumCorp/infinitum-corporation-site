@@ -259,3 +259,47 @@ html::-webkit-scrollbar-button{display:none}
 /* flow:end */
 
 .product-logo{display:block;width:48px;height:48px;background:#fff;border:1px solid #c8cbca;margin:0 0 18px}.product-logo-hero{width:72px;height:72px;margin-bottom:28px}.product-logo-sm{display:inline-block;width:36px;height:36px;margin:0 14px 0 0;vertical-align:middle}.download-item .product-logo-sm{display:block;width:40px;height:40px;margin:0}@media(max-width:480px){.product-logo-hero{width:56px;height:56px}.product-logo-sm{width:30px;height:30px;margin-right:10px}}
+
+/* #warfare 03 / Military products — card chrome only.
+   Scope: .one-product inside the Military & defense category.
+   Type, grid, drones, services, and every other section are unchanged. */
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product {
+  border: 1px solid #d6dce1;
+  border-radius: 14px;
+  background: #fff;
+  transition: border-color .2s ease, background-color .2s ease;
+}
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product + .one-product {
+  margin-top: 12px;
+}
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product summary,
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product .one-product-copy {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product:hover,
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product:focus-within {
+  border-color: #111820;
+  background: #f2f2f2;
+}
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product summary:hover,
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product summary:focus-visible {
+  color: #111820;
+}
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product summary:focus-visible {
+  outline: 2px solid #111820;
+  outline-offset: -6px;
+}
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product a:hover,
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product a:focus-visible {
+  color: #111820;
+}
+#warfare .one-product-category[data-product-category="Military & defense"] > .one-product a:focus-visible {
+  outline: 2px solid #111820;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #warfare .one-product-category[data-product-category="Military & defense"] > .one-product {
+    transition: none;
+  }
+}
